@@ -1,98 +1,204 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useEffect } from "react";
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  RefreshControl,
+  Dimensions,
+  Text,
+  Image,
+} from "react-native";
+import { ThemedText } from "@/components/ThemedText";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Colors } from "@/constants/Colors";
+import { StatsCard } from "@/components/StatsCard";
+import { fetchTicketStats } from "@/store/ticketSlice";
+import { PieChart } from "react-native-chart-kit";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+// Dummy data mirroring the web dashboard
+const widgetData = [
+  {
+    title: "Users",
+    value: "26K",
+    percentage: "-12.4%",
+    isIncrease: false,
+    color: "#321fdb", // Primary
+    chartType: "line" as const,
+    data: [65, 59, 84, 84, 51, 55, 40],
+  },
+  {
+    title: "Income",
+    value: "$6.200",
+    percentage: "40.9%",
+    isIncrease: true,
+    color: "#3399ff", // Info
+    chartType: "line" as const,
+    data: [1, 18, 9, 17, 34, 22, 11],
+  },
+  {
+    title: "Conversion Rate",
+    value: "2.49%",
+    percentage: "84.7%",
+    isIncrease: true,
+    color: "#f9b115", // Warning
+    chartType: "line" as const,
+    data: [78, 81, 80, 45, 34, 12, 40],
+  },
+  {
+    title: "Sessions",
+    value: "44K",
+    percentage: "-23.6%",
+    isIncrease: false,
+    color: "#e55353", // Danger
+    chartType: "bar" as const,
+    data: [78, 81, 80, 45, 34, 12, 40, 85, 65, 23, 12, 98, 34, 84, 67, 82],
+  },
+];
 
-export default function HomeScreen() {
+export default function DashboardScreen() {
+  const dispatch = useAppDispatch();
+  const { user } = useAppSelector((state) => state.auth);
+  const { stats, loading } = useAppSelector(
+    (state: any) =>
+      state.tickets || {
+        stats: { pending: 0, inProgress: 0, completed: 0 },
+        loading: false,
+      },
+  );
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  // Initial load
+  useEffect(() => {
+    dispatch(fetchTicketStats());
+  }, [dispatch]);
+
+  const onRefresh = React.useCallback(async () => {
+    setRefreshing(true);
+    await dispatch(fetchTicketStats());
+    setRefreshing(false);
+  }, [dispatch]);
+
+  const pieChartData = [
+    {
+      name: "Pending",
+      population: stats.pending,
+      color: "#e55353", // Danger
+      legendFontColor: "#7F7F7F",
+      legendFontSize: 12,
+    },
+    {
+      name: "In Progress",
+      population: stats.inProgress,
+      color: "#f9b115", // Warning
+      legendFontColor: "#7F7F7F",
+      legendFontSize: 12,
+    },
+    {
+      name: "Completed",
+      population: stats.completed,
+      color: "#2eb85c", // Success
+      legendFontColor: "#7F7F7F",
+      legendFontSize: 12,
+    },
+  ];
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <SafeAreaView style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        <View style={styles.header}>
+          <Image
+            source={require("../../assets/images/logo.png")}
+            style={styles.headerLogo}
+            resizeMode="contain"
+          />
+          <ThemedText type="title">Dashboard</ThemedText>
+          {user && (
+            <ThemedText style={styles.greeting}>
+              Hi, {user.username || user.email}
+            </ThemedText>
+          )}
+        </View>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        <View style={styles.grid}>
+          {widgetData.map((widget, index) => (
+            <View key={index} style={styles.cardWrapper}>
+              <StatsCard {...widget} />
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.section}>
+          <ThemedText type="subtitle">Ticket Overview</ThemedText>
+          <View style={styles.chartCard}>
+            <PieChart
+              data={pieChartData}
+              width={Dimensions.get("window").width - 64}
+              height={220}
+              chartConfig={{
+                backgroundColor: "#ffffff",
+                backgroundGradientFrom: "#ffffff",
+                backgroundGradientTo: "#ffffff",
+                color: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
+              }}
+              accessor="population"
+              backgroundColor="transparent"
+              paddingLeft="15"
+              absolute
+            />
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  content: {
+    padding: 16,
+    paddingBottom: 40,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  header: {
+    marginBottom: 24,
+  },
+  headerLogo: {
+    width: 120,
+    height: 40,
+    marginBottom: 10,
+  },
+  greeting: {
+    fontSize: 16,
+    color: Colors.light.secondary,
+    marginTop: 4,
+  },
+  grid: {
+    gap: 16,
+  },
+  cardWrapper: {
+    marginBottom: 0,
+  },
+  section: {
+    marginTop: 24,
+  },
+  chartCard: {
+    backgroundColor: "#fff",
+    borderRadius: 8,
+    padding: 16,
+    marginTop: 12,
+    alignItems: "center",
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
   },
 });
