@@ -29,10 +29,8 @@ export const userService = {
    */
   getOperators: async (): Promise<User[]> => {
     try {
-      const response = await api.get("/users");
-      const users: User[] = response.data;
-      // Filter only operators
-      return users.filter((user) => user.role === "Operator");
+      const response = await api.get("/users/operators");
+      return response.data;
     } catch (error: any) {
       throw error.response
         ? error.response.data

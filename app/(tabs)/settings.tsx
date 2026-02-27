@@ -2,18 +2,17 @@ import React from "react";
 import {
   View,
   StyleSheet,
-  Button,
   ScrollView,
   Image,
   Text,
+  TouchableOpacity,
 } from "react-native";
-import { ThemedText } from "@/components/ThemedText";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { logoutUser } from "@/store/authSlice";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Colors } from "@/constants/Colors";
 import { FontAwesome } from "@expo/vector-icons";
+import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
 export default function SettingsScreen() {
   const dispatch = useAppDispatch();
@@ -26,6 +25,7 @@ export default function SettingsScreen() {
   };
 
   const getInitials = (name: string) => {
+    if (!name) return "U";
     return name
       .split(" ")
       .map((n) => n[0])
@@ -38,170 +38,224 @@ export default function SettingsScreen() {
     icon,
     label,
     value,
+    index,
   }: {
     icon: string;
     label: string;
     value: string | undefined;
+    index: number;
   }) => {
     if (!value) return null;
     return (
-      <View style={styles.profileItem}>
+      <Animated.View
+        entering={FadeInUp.delay(300 + index * 100)
+          .duration(600)
+          .springify()}
+        style={styles.profileItem}
+      >
         <View style={styles.profileIconContainer}>
-          <FontAwesome
-            name={icon as any}
-            size={16}
-            color={Colors.light.primary}
-          />
+          <FontAwesome name={icon as any} size={18} color="#2563EB" />
         </View>
         <View style={styles.profileItemText}>
           <Text style={styles.profileLabel}>{label}</Text>
           <Text style={styles.profileValue}>{value}</Text>
         </View>
-      </View>
+      </Animated.View>
     );
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <Image
-            source={require("../../assets/images/logo.png")}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-          <ThemedText type="title">Settings</ThemedText>
-        </View>
-
-        {user && (
-          <View style={styles.profileCard}>
-            <View style={styles.avatarContainer}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {user.username ? getInitials(user.username) : "U"}
-                </Text>
-              </View>
-              <View>
-                <Text style={styles.userName}>
-                  {user.username || "User Name"}
-                </Text>
-                <View style={styles.roleBadge}>
-                  <Text style={styles.roleText}>{user.role || "User"}</Text>
-                </View>
-              </View>
+    <View style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View
+            entering={FadeInDown.duration(600).springify()}
+            style={styles.header}
+          >
+            <View style={styles.headerContent}>
+              <Text style={styles.title}>Settings</Text>
+              <Image
+                source={require("../../assets/images/logo.png")}
+                style={styles.logo}
+                resizeMode="contain"
+              />
             </View>
+          </Animated.View>
 
-            <View style={styles.divider} />
+          {user && (
+            <Animated.View
+              entering={FadeInDown.delay(200).duration(600).springify()}
+            >
+              <View style={styles.profileCard}>
+                <View style={styles.avatarContainer}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>
+                      {user.username ? getInitials(user.username) : "U"}
+                    </Text>
+                  </View>
 
-            <ProfileItem icon="envelope" label="Email" value={user.email} />
-            <ProfileItem icon="phone" label="Phone" value={user.phoneNumber} />
-            <ProfileItem
-              icon="map-marker"
-              label="Location"
-              value={user.location}
-            />
-            <ProfileItem
-              icon="home"
-              label="Property Address"
-              value={user.propertyAddress}
-            />
-          </View>
-        )}
+                  <View style={styles.userInfo}>
+                    <Text style={styles.userName}>
+                      {user.username || "User Name"}
+                    </Text>
+                    <View style={styles.roleBadge}>
+                      <Text style={styles.roleText}>{user.role || "User"}</Text>
+                    </View>
+                  </View>
+                </View>
 
-        <View style={styles.logoutButton}>
-          <Button
-            title="Logout"
-            onPress={handleLogout}
-            color={Colors.light.danger}
-          />
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+                <View style={styles.divider} />
+
+                <ProfileItem
+                  index={0}
+                  icon="envelope"
+                  label="Email"
+                  value={user.email}
+                />
+                <ProfileItem
+                  index={1}
+                  icon="phone"
+                  label="Phone"
+                  value={user.phoneNumber}
+                />
+                <ProfileItem
+                  index={2}
+                  icon="map-marker"
+                  label="Location"
+                  value={user.location}
+                />
+                <ProfileItem
+                  index={3}
+                  icon="home"
+                  label="Property Address"
+                  value={user.propertyAddress}
+                />
+              </View>
+            </Animated.View>
+          )}
+
+          <Animated.View
+            entering={FadeInUp.delay(600).duration(600).springify()}
+            style={styles.logoutContainer}
+          >
+            <TouchableOpacity
+              style={styles.logoutButton}
+              activeOpacity={0.8}
+              onPress={handleLogout}
+            >
+              <View style={styles.logoutContent}>
+                <FontAwesome
+                  name="sign-out"
+                  size={18}
+                  color="#DC2626"
+                  style={{ marginRight: 10 }}
+                />
+                <Text style={styles.logoutText}>Log Out</Text>
+              </View>
+            </TouchableOpacity>
+          </Animated.View>
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: "#F9FAFB",
+  },
+  safeArea: {
+    flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
+    padding: 20,
+    paddingBottom: 60,
   },
   header: {
-    marginBottom: 24,
+    marginBottom: 32,
+  },
+  headerContent: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: "700",
+    color: "#111827",
   },
   logo: {
-    width: 120,
+    width: 100,
     height: 40,
-    marginBottom: 20,
   },
   profileCard: {
-    backgroundColor: "#fff",
+    backgroundColor: "#FFFFFF",
     borderRadius: 16,
-    padding: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+    padding: 24,
     borderWidth: 1,
-    borderColor: "#f0f0f0",
+    borderColor: "#E5E7EB",
   },
   avatarContainer: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 20,
-    gap: 16,
+    marginBottom: 24,
+    gap: 20,
   },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: Colors.light.primary,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "#2563EB",
     justifyContent: "center",
     alignItems: "center",
   },
   avatarText: {
-    color: "#fff",
-    fontSize: 24,
-    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontSize: 28,
+    fontWeight: "700",
+  },
+  userInfo: {
+    flex: 1,
   },
   userName: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: Colors.light.text,
-    marginBottom: 4,
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#111827",
+    marginBottom: 8,
   },
   roleBadge: {
-    backgroundColor: "#E0E7FF",
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
+    backgroundColor: "#DBEAFE",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
     alignSelf: "flex-start",
   },
   roleText: {
-    color: Colors.light.primary,
+    color: "#2563EB",
     fontSize: 12,
     fontWeight: "600",
+    textTransform: "uppercase",
   },
   divider: {
     height: 1,
-    backgroundColor: "#eee",
-    marginBottom: 20,
+    backgroundColor: "#F3F4F6",
+    marginBottom: 24,
   },
   profileItem: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 20,
     gap: 16,
   },
   profileIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: "#F3F4F6",
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#DBEAFE",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -209,16 +263,34 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   profileLabel: {
-    fontSize: 12,
-    color: Colors.light.secondary,
-    marginBottom: 2,
-  },
-  profileValue: {
-    fontSize: 15,
-    color: Colors.light.text,
+    fontSize: 13,
+    color: "#6B7280",
+    marginBottom: 4,
     fontWeight: "500",
   },
+  profileValue: {
+    fontSize: 16,
+    color: "#111827",
+    fontWeight: "600",
+  },
+  logoutContainer: {
+    marginTop: 40,
+  },
   logoutButton: {
-    marginTop: 24,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  logoutContent: {
+    flexDirection: "row",
+    height: 56,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  logoutText: {
+    color: "#DC2626",
+    fontSize: 16,
+    fontWeight: "600",
   },
 });

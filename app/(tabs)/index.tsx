@@ -8,53 +8,14 @@ import {
   Text,
   Image,
 } from "react-native";
-import { ThemedText } from "@/components/ThemedText";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Colors } from "@/constants/Colors";
 import { StatsCard } from "@/components/StatsCard";
 import { fetchTicketStats } from "@/store/ticketSlice";
-import { PieChart } from "react-native-chart-kit";
-
-// Dummy data mirroring the web dashboard
-const widgetData = [
-  {
-    title: "Users",
-    value: "26K",
-    percentage: "-12.4%",
-    isIncrease: false,
-    color: "#321fdb", // Primary
-    chartType: "line" as const,
-    data: [65, 59, 84, 84, 51, 55, 40],
-  },
-  {
-    title: "Income",
-    value: "$6.200",
-    percentage: "40.9%",
-    isIncrease: true,
-    color: "#3399ff", // Info
-    chartType: "line" as const,
-    data: [1, 18, 9, 17, 34, 22, 11],
-  },
-  {
-    title: "Conversion Rate",
-    value: "2.49%",
-    percentage: "84.7%",
-    isIncrease: true,
-    color: "#f9b115", // Warning
-    chartType: "line" as const,
-    data: [78, 81, 80, 45, 34, 12, 40],
-  },
-  {
-    title: "Sessions",
-    value: "44K",
-    percentage: "-23.6%",
-    isIncrease: false,
-    color: "#e55353", // Danger
-    chartType: "bar" as const,
-    data: [78, 81, 80, 45, 34, 12, 40, 85, 65, 23, 12, 98, 34, 84, 67, 82],
-  },
-];
+import { PieChart, BarChart } from "react-native-chart-kit";
+import { userService } from "@/services/user";
+import { ratingService } from "@/services/rating";
+import Animated, { FadeInDown } from "react-native-reanimated";
 
 export default function DashboardScreen() {
   const dispatch = useAppDispatch();
@@ -62,123 +23,307 @@ export default function DashboardScreen() {
   const { stats, loading } = useAppSelector(
     (state: any) =>
       state.tickets || {
-        stats: { pending: 0, inProgress: 0, completed: 0 },
+        stats: { total: 0, pending: 0, inProgress: 0, completed: 0 },
         loading: false,
       },
   );
   const [refreshing, setRefreshing] = React.useState(false);
+  const [usersCount, setUsersCount] = React.useState(0);
+  const [ratingStats, setRatingStats] = React.useState({
+    average: "0",
+    counts: [0, 0, 0, 0, 0],
+    total: 0,
+  });
 
-  // Initial load
+  const fetchDashboardStats = async () => {
+    try {
+      if (user?.role === "Admin" || user?.role === "HR") {
+        const users = await userService.getAllUsers();
+        const count = Array.isArray(users)
+          ? users.length
+          : (users as any).data?.length || (users as any).totalItems || 0;
+        setUsersCount(count);
+
+        const ratings = await ratingService.getAllRatings();
+        const counts = [0, 0, 0, 0, 0];
+        let sum = 0;
+        ratings.forEach((r: any) => {
+          if (r.rating >= 1 && r.rating <= 5) {
+            counts[r.rating - 1]++;
+            sum += r.rating;
+          }
+        });
+        const average =
+          ratings.length > 0 ? (sum / ratings.length).toFixed(1) : "0";
+        setRatingStats({
+          average: average.toString(),
+          counts,
+          total: ratings.length,
+        });
+      }
+    } catch (error) {
+      console.error("Failed to fetch dashboard stats", error);
+    }
+  };
+
   useEffect(() => {
     dispatch(fetchTicketStats());
+    fetchDashboardStats();
   }, [dispatch]);
 
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     await dispatch(fetchTicketStats());
+    await fetchDashboardStats();
     setRefreshing(false);
   }, [dispatch]);
+
+  const widgetData = [
+    ...(user?.role === "Admin" || user?.role === "HR"
+      ? [
+          {
+            title: "Total Users",
+            value: usersCount.toString(),
+            color: "#6366F1",
+            chartType: "line" as const,
+            data: [
+              Math.max(0, usersCount - 5),
+              Math.max(0, usersCount - 2),
+              usersCount,
+            ],
+            index: 0,
+          },
+        ]
+      : []),
+    {
+      title: "Total Tickets",
+      value: (stats.total || 0).toString(),
+      color: "#0EA5E9",
+      chartType: "line" as const,
+      data: [
+        Math.max(0, (stats.total || 0) - 10),
+        Math.max(0, (stats.total || 0) - 5),
+        stats.total || 0,
+      ],
+      index: 1,
+    },
+    {
+      title: "Pending Tickets",
+      value: (stats.pending || 0).toString(),
+      color: "#F59E0B",
+      chartType: "line" as const,
+      data: [
+        Math.max(0, (stats.pending || 0) - 3),
+        Math.max(0, (stats.pending || 0) - 1),
+        stats.pending || 0,
+      ],
+      index: 2,
+    },
+    {
+      title: "Completed",
+      value: (stats.completed || 0).toString(),
+      color: "#10B981",
+      chartType: "line" as const,
+      data: [
+        Math.max(0, (stats.completed || 0) - 5),
+        Math.max(0, (stats.completed || 0) - 2),
+        stats.completed || 0,
+      ],
+      index: 3,
+    },
+  ];
 
   const pieChartData = [
     {
       name: "Pending",
       population: stats.pending,
-      color: "#e55353", // Danger
-      legendFontColor: "#7F7F7F",
-      legendFontSize: 12,
+      color: "#F59E0B",
+      legendFontColor: "#4B5563",
+      legendFontSize: 13,
     },
     {
       name: "In Progress",
       population: stats.inProgress,
-      color: "#f9b115", // Warning
-      legendFontColor: "#7F7F7F",
-      legendFontSize: 12,
+      color: "#3B82F6",
+      legendFontColor: "#4B5563",
+      legendFontSize: 13,
     },
     {
       name: "Completed",
       population: stats.completed,
-      color: "#2eb85c", // Success
-      legendFontColor: "#7F7F7F",
-      legendFontSize: 12,
+      color: "#10B981",
+      legendFontColor: "#4B5563",
+      legendFontSize: 13,
     },
   ];
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        <View style={styles.header}>
-          <Image
-            source={require("../../assets/images/logo.png")}
-            style={styles.headerLogo}
-            resizeMode="contain"
-          />
-          <ThemedText type="title">Dashboard</ThemedText>
-          {user && (
-            <ThemedText style={styles.greeting}>
-              Hi, {user.username || user.email}
-            </ThemedText>
-          )}
-        </View>
-
-        <View style={styles.grid}>
-          {widgetData.map((widget, index) => (
-            <View key={index} style={styles.cardWrapper}>
-              <StatsCard {...widget} />
-            </View>
-          ))}
-        </View>
-
-        <View style={styles.section}>
-          <ThemedText type="subtitle">Ticket Overview</ThemedText>
-          <View style={styles.chartCard}>
-            <PieChart
-              data={pieChartData}
-              width={Dimensions.get("window").width - 64}
-              height={220}
-              chartConfig={{
-                backgroundColor: "#ffffff",
-                backgroundGradientFrom: "#ffffff",
-                backgroundGradientTo: "#ffffff",
-                color: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
-              }}
-              accessor="population"
-              backgroundColor="transparent"
-              paddingLeft="15"
-              absolute
+    <View style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor="#9CA3AF"
             />
+          }
+        >
+          <Animated.View
+            entering={FadeInDown.duration(600).springify()}
+            style={styles.header}
+          >
+            <View style={styles.headerTop}>
+              <View>
+                <Text style={styles.greetingTitle}>Welcome back,</Text>
+                {user && (
+                  <Text style={styles.greetingName}>
+                    {user.username || user.email}
+                  </Text>
+                )}
+              </View>
+              <Image
+                source={require("../../assets/images/logo.png")}
+                style={styles.headerLogo}
+                resizeMode="contain"
+              />
+            </View>
+          </Animated.View>
+
+          <View style={styles.grid}>
+            {widgetData.map((widget, index) => (
+              <View key={index} style={styles.cardWrapper}>
+                <StatsCard {...widget} index={index + 1} />
+              </View>
+            ))}
           </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+
+          <Animated.View
+            entering={FadeInDown.delay(600).duration(600).springify()}
+            style={styles.section}
+          >
+            <Text style={styles.sectionTitle}>Ticket Overview</Text>
+            <View style={styles.chartCard}>
+              <PieChart
+                data={pieChartData}
+                width={Dimensions.get("window").width - 56}
+                height={220}
+                chartConfig={{
+                  backgroundColor: "#FFFFFF",
+                  backgroundGradientFrom: "#FFFFFF",
+                  backgroundGradientTo: "#FFFFFF",
+                  color: (opacity = 1) => `rgba(17, 24, 39, ${opacity})`,
+                }}
+                accessor="population"
+                backgroundColor="transparent"
+                paddingLeft="15"
+                absolute
+              />
+            </View>
+          </Animated.View>
+
+          {(user?.role === "Admin" || user?.role === "HR") && (
+            <Animated.View
+              entering={FadeInDown.delay(700).duration(600).springify()}
+              style={styles.section}
+            >
+              <View style={styles.reviewHeader}>
+                <Text style={styles.sectionTitle}>Review Analytics</Text>
+                <View style={styles.ratingBadge}>
+                  <Text style={styles.ratingBadgeText}>
+                    {ratingStats.average} ★
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.statsSubtitle}>
+                Based on {ratingStats.total} total reviews
+              </Text>
+              <View style={styles.chartCard}>
+                <BarChart
+                  data={{
+                    labels: ["1★", "2★", "3★", "4★", "5★"],
+                    datasets: [
+                      {
+                        data: ratingStats.counts,
+                      },
+                    ],
+                  }}
+                  width={Dimensions.get("window").width - 56}
+                  height={220}
+                  yAxisLabel=""
+                  yAxisSuffix=""
+                  fromZero
+                  showValuesOnTopOfBars
+                  chartConfig={{
+                    backgroundColor: "#FFFFFF",
+                    backgroundGradientFrom: "#FFFFFF",
+                    backgroundGradientTo: "#FFFFFF",
+                    backgroundGradientFromOpacity: 0,
+                    backgroundGradientToOpacity: 0,
+                    color: (opacity = 1) => `rgba(37, 99, 235, ${opacity})`,
+                    labelColor: (opacity = 1) =>
+                      `rgba(107, 114, 128, ${opacity})`,
+                    barPercentage: 0.6,
+                    propsForLabels: {
+                      fontSize: 12,
+                      fontWeight: "bold",
+                    },
+                    propsForBackgroundLines: {
+                      strokeWidth: 1,
+                      stroke: "#E5E7EB",
+                    },
+                  }}
+                  style={{
+                    marginVertical: 8,
+                    borderRadius: 16,
+                  }}
+                />
+              </View>
+            </Animated.View>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: "#F9FAFB",
+  },
+  safeArea: {
+    flex: 1,
   },
   content: {
-    padding: 16,
+    padding: 20,
     paddingBottom: 40,
   },
   header: {
-    marginBottom: 24,
+    marginBottom: 28,
+  },
+  headerTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
   },
   headerLogo: {
-    width: 120,
+    width: 100,
     height: 40,
-    marginBottom: 10,
   },
-  greeting: {
+  greetingTitle: {
     fontSize: 16,
-    color: Colors.light.secondary,
-    marginTop: 4,
+    color: "#6B7280",
+    fontWeight: "500",
+    marginBottom: 4,
+  },
+  greetingName: {
+    fontSize: 28,
+    fontWeight: "700",
+    color: "#111827",
+    letterSpacing: 0.5,
   },
   grid: {
     gap: 16,
@@ -187,18 +332,44 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   section: {
-    marginTop: 24,
+    marginTop: 32,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: "600",
+    color: "#111827",
+    marginBottom: 4,
+  },
+  reviewHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  ratingBadge: {
+    backgroundColor: "#FEF3C7",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+  },
+  ratingBadgeText: {
+    color: "#D97706",
+    fontWeight: "bold",
+    fontSize: 14,
+  },
+  statsSubtitle: {
+    fontSize: 14,
+    color: "#6B7280",
+    marginBottom: 16,
   },
   chartCard: {
-    backgroundColor: "#fff",
-    borderRadius: 8,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
     padding: 16,
     marginTop: 12,
     alignItems: "center",
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
   },
 });

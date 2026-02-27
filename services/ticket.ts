@@ -14,7 +14,6 @@ export interface Ticket {
   phoneNumber: string;
   countryCode: string;
   description: string;
-  priority: "Low" | "Medium" | "High" | "Urgent";
   status: "Pending" | "In Progress" | "Completed" | "Rejected";
   createdAt: string;
   updatedAt: string;

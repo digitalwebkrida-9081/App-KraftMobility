@@ -11,7 +11,17 @@ function TabBarIcon(props: {
   return <FontAwesome size={28} style={{ marginBottom: -3 }} {...props} />;
 }
 
+import { useAppSelector } from "@/store";
+import { hasPermission } from "@/utils/rolePermissions";
+
 export default function TabLayout() {
+  const { user } = useAppSelector((state) => state.auth);
+
+  // Calculate if the user has permission to view the Reviews tab.
+  const canViewRatings = user?.role
+    ? hasPermission(user.role, "canViewRatings")
+    : false;
+
   return (
     <Tabs
       screenOptions={{
@@ -31,6 +41,14 @@ export default function TabLayout() {
         options={{
           title: "Tickets",
           tabBarIcon: ({ color }) => <TabBarIcon name="list" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="reviews"
+        options={{
+          title: "Reviews",
+          href: canViewRatings ? "/reviews" : null,
+          tabBarIcon: ({ color }) => <TabBarIcon name="star" color={color} />,
         }}
       />
       <Tabs.Screen

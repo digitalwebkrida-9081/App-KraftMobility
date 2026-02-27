@@ -18,6 +18,7 @@ export interface Permission {
   canAddNotes: boolean;
   canViewNotes: boolean;
   canChangeTicketStatus: boolean;
+  canViewRatings: boolean;
 }
 
 /**
@@ -36,6 +37,7 @@ const rolePermissions: Record<UserRole, Permission> = {
     canAddNotes: true,
     canViewNotes: true,
     canChangeTicketStatus: true,
+    canViewRatings: true,
   },
   Operator: {
     canCreateTicket: false, // Operators work on tickets, don't create them
@@ -49,6 +51,7 @@ const rolePermissions: Record<UserRole, Permission> = {
     canAddNotes: true,
     canViewNotes: true,
     canChangeTicketStatus: true, // Can change status of their tickets
+    canViewRatings: false,
   },
   HR: {
     canCreateTicket: false, // HR doesn't create tickets
@@ -62,12 +65,13 @@ const rolePermissions: Record<UserRole, Permission> = {
     canAddNotes: false,
     canViewNotes: true,
     canChangeTicketStatus: false,
+    canViewRatings: true,
   },
   "End-User": {
     canCreateTicket: true, // End users create tickets
     canViewAllTickets: false, // Only sees their own tickets
     canEditTicket: true, // Cannot edit after creation
-    canDeleteTicket: true,
+    canDeleteTicket: false,
     canAssignTicket: false,
     canViewAnalytics: true,
     canManageUsers: false,
@@ -75,6 +79,7 @@ const rolePermissions: Record<UserRole, Permission> = {
     canAddNotes: false,
     canViewNotes: true, // Can view notes on their tickets
     canChangeTicketStatus: false,
+    canViewRatings: false,
   },
 };
 

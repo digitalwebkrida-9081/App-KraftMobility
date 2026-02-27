@@ -13,9 +13,10 @@ import {
   Platform,
   RefreshControl,
 } from "react-native";
+import Toast from "react-native-toast-message";
 
-import { Picker } from "@react-native-picker/picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import CustomDropdown from "@/components/CustomDropdown";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
   fetchTicketDetails,
@@ -32,71 +33,12 @@ import { Ticket, ticketService } from "@/services/ticket";
 import { userService, User } from "@/services/user";
 import Slider from "@react-native-community/slider";
 import { hasPermission } from "@/utils/rolePermissions";
+import { ratingService } from "@/services/rating";
 
 import { API_URL } from "@/constants/Config";
 import ImageViewer from "react-native-image-zoom-viewer";
 
 const SERVICES = ["Plumbing", "Electrical", "Carpentry", "Gas", "Others"];
-
-const StatusBadge = ({ status }: { status: string }) => {
-  let backgroundColor = "#e0e0e0";
-  let textColor = "#333";
-
-  switch (status) {
-    case "Pending":
-      backgroundColor = "#fff3cd";
-      textColor = "#856404";
-      break;
-    case "In Progress":
-      backgroundColor = "#d1ecf1";
-      textColor = "#0c5460";
-      break;
-    case "Completed":
-      backgroundColor = "#d4edda";
-      textColor = "#155724";
-      break;
-    case "Rejected":
-      backgroundColor = "#f8d7da";
-      textColor = "#721c24";
-      break;
-  }
-
-  return (
-    <View style={[styles.badge, { backgroundColor }]}>
-      <Text style={[styles.badgeText, { color: textColor }]}>{status}</Text>
-    </View>
-  );
-};
-
-const PriorityBadge = ({ priority }: { priority: string }) => {
-  let color = "#333";
-  switch (priority) {
-    case "Low":
-      color = "#2eb85c";
-      break;
-    case "Medium":
-      color = "#f9b115";
-      break;
-    case "High":
-    case "Urgent":
-      color = "#e55353";
-      break;
-  }
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center" }}>
-      <View
-        style={{
-          width: 8,
-          height: 8,
-          borderRadius: 4,
-          backgroundColor: color,
-          marginRight: 6,
-        }}
-      />
-      <Text style={{ fontSize: 14, fontWeight: "600", color }}>{priority}</Text>
-    </View>
-  );
-};
 
 export default function TicketDetailsScreen() {
   const { id } = useLocalSearchParams();
@@ -143,6 +85,14 @@ export default function TicketDetailsScreen() {
   const [operators, setOperators] = useState<User[]>([]);
   const [selectedOperatorId, setSelectedOperatorId] = useState("");
   const [assignLoading, setAssignLoading] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  // Rating state
+  const [showRatingModal, setShowRatingModal] = useState(false);
+  const [ratingValue, setRatingValue] = useState(5);
+  const [ratingFeedback, setRatingFeedback] = useState("");
+  const [ticketRating, setTicketRating] = useState<any>(null);
+  const [ratingLoading, setRatingLoading] = useState(false);
 
   const [editData, setEditData] = useState({
     service: "",
@@ -171,6 +121,12 @@ export default function TicketDetailsScreen() {
         service: ticket.service || "",
         description: ticket.description || "",
       });
+      if (ticket.status === "Completed") {
+        ratingService
+          .getRatingByTicketId(ticket.id)
+          .then((res: any) => setTicketRating(res.data || res))
+          .catch(() => setTicketRating(null));
+      }
     }
   }, [ticket]);
 
@@ -178,40 +134,46 @@ export default function TicketDetailsScreen() {
     try {
       if (ticket && typeof id === "string") {
         await dispatch(updateTicketStatus({ id, status: newStatus })).unwrap();
-        Alert.alert("Success", `Ticket marked as ${newStatus}`);
+        Toast.show({
+          type: "success",
+          text1: "Success",
+          text2: `Ticket marked as ${newStatus}`,
+        });
       }
     } catch (err: any) {
-      Alert.alert("Error", err || "Failed to update status");
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: err || "Failed to update status",
+      });
     }
   };
 
   const handleDelete = () => {
-    Alert.alert(
-      "Delete Ticket",
-      "Are you sure you want to delete this ticket? This action cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              if (typeof id === "string") {
-                await dispatch(deleteTicket(id)).unwrap();
-                Alert.alert("Success", "Ticket deleted successfully", [
-                  {
-                    text: "OK",
-                    onPress: () => router.back(),
-                  },
-                ]);
-              }
-            } catch (err: any) {
-              Alert.alert("Error", err || "Failed to delete ticket");
-            }
-          },
-        },
-      ],
-    );
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    try {
+      if (typeof id === "string") {
+        await dispatch(deleteTicket(id)).unwrap();
+        setShowDeleteModal(false);
+        Toast.show({
+          type: "success",
+          text1: "Success",
+          text2: "Ticket deleted successfully",
+        });
+        setTimeout(() => {
+          router.back();
+        }, 1500);
+      }
+    } catch (err: any) {
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: err || "Failed to delete ticket",
+      });
+    }
   };
 
   const handleEditSubmit = async () => {
@@ -224,10 +186,18 @@ export default function TicketDetailsScreen() {
           }),
         ).unwrap();
         setShowEditModal(false);
-        Alert.alert("Success", "Ticket updated successfully");
+        Toast.show({
+          type: "success",
+          text1: "Success",
+          text2: "Ticket updated successfully",
+        });
       }
     } catch (err: any) {
-      Alert.alert("Error", err || "Failed to update ticket");
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: err || "Failed to update ticket",
+      });
     }
   };
 
@@ -238,10 +208,47 @@ export default function TicketDetailsScreen() {
       if (typeof id === "string") {
         await dispatch(addNoteToTicket({ id, note: noteText })).unwrap();
         setNoteText("");
-        Alert.alert("Success", "Note added successfully");
+        Toast.show({
+          type: "success",
+          text1: "Success",
+          text2: "Note added successfully",
+        });
       }
     } catch (err: any) {
-      Alert.alert("Error", err || "Failed to add note");
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: err || "Failed to add note",
+      });
+    }
+  };
+
+  const handleSubmitRating = async () => {
+    try {
+      if (typeof id === "string") {
+        setRatingLoading(true);
+        await ratingService.createRating(
+          id,
+          Math.round(ratingValue),
+          ratingFeedback,
+        );
+        const newRating = await ratingService.getRatingByTicketId(id);
+        setTicketRating(newRating.data || newRating);
+        setShowRatingModal(false);
+        Toast.show({
+          type: "success",
+          text1: "Success",
+          text2: "Thank you for your rating!",
+        });
+      }
+    } catch (err: any) {
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: err?.message || "Failed to submit rating",
+      });
+    } finally {
+      setRatingLoading(false);
     }
   };
 
@@ -252,13 +259,18 @@ export default function TicketDetailsScreen() {
           extendTicket({ id, days: Math.round(extendDays) }),
         ).unwrap();
         setShowExtendModal(false);
-        Alert.alert(
-          "Success",
-          `Ticket extended by ${Math.round(extendDays)} days`,
-        );
+        Toast.show({
+          type: "success",
+          text1: "Success",
+          text2: `Ticket extended by ${Math.round(extendDays)} days`,
+        });
       }
     } catch (err: any) {
-      Alert.alert("Error", err || "Failed to extend ticket");
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: err || "Failed to extend ticket",
+      });
     }
   };
 
@@ -275,7 +287,11 @@ export default function TicketDetailsScreen() {
           }
         } catch (error) {
           console.error("Failed to fetch operators:", error);
-          Alert.alert("Error", "Failed to load operators list");
+          Toast.show({
+            type: "error",
+            text1: "Error",
+            text2: "Failed to load operators list",
+          });
         }
       };
       fetchOperators();
@@ -284,13 +300,21 @@ export default function TicketDetailsScreen() {
 
   const handleAssign = async () => {
     if (!selectedOperatorId) {
-      Alert.alert("Error", "Please select an operator");
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: "Please select an operator",
+      });
       return;
     }
 
     const operator = operators.find((op) => op.id === selectedOperatorId);
     if (!operator) {
-      Alert.alert("Error", "Selected operator not found");
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: "Selected operator not found",
+      });
       return;
     }
 
@@ -305,10 +329,18 @@ export default function TicketDetailsScreen() {
         setShowAssignModal(false);
         // Refresh ticket details
         await dispatch(fetchTicketDetails(id));
-        Alert.alert("Success", `Ticket assigned to ${operator.username}`);
+        Toast.show({
+          type: "success",
+          text1: "Success",
+          text2: `Ticket assigned to ${operator.username}`,
+        });
       }
     } catch (err: any) {
-      Alert.alert("Error", err?.message || "Failed to assign ticket");
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: err?.message || "Failed to assign ticket",
+      });
     } finally {
       setAssignLoading(false);
     }
@@ -317,24 +349,6 @@ export default function TicketDetailsScreen() {
   const isExpired = (expiryDate?: string) => {
     if (!expiryDate) return false;
     return new Date(expiryDate) < new Date();
-  };
-
-  const getExpiryStatus = (expiryDate?: string) => {
-    if (!expiryDate) return null;
-    const now = new Date();
-    const expiry = new Date(expiryDate);
-    const diffTime = expiry.getTime() - now.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays < 0) {
-      return {
-        text: `Overdue by ${Math.abs(diffDays)} days`,
-        color: Colors.light.danger,
-      };
-    } else if (diffDays <= 3) {
-      return { text: `Expiring in ${diffDays} days`, color: "#f9b115" };
-    }
-    return null;
   };
 
   if (loading && !ticket) {
@@ -369,7 +383,20 @@ export default function TicketDetailsScreen() {
     );
   }
 
-  const expiryStatus = getExpiryStatus(ticket.expiresAt);
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "Pending":
+        return "#F59E0B";
+      case "In Progress":
+        return "#3B82F6";
+      case "Completed":
+        return "#10B981";
+      case "Rejected":
+        return "#EF4444";
+      default:
+        return "#E5E7EB";
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -418,54 +445,17 @@ export default function TicketDetailsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* Status & Priority Card */}
-        <View style={styles.card}>
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Status</Text>
-              <StatusBadge status={ticket.status} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Priority</Text>
-              <PriorityBadge priority={ticket.priority} />
-            </View>
-          </View>
-
-          {/* Expiry Info */}
-          {ticket.expiresAt && (
-            <View style={styles.expirySection}>
-              <View style={styles.row}>
-                <FontAwesome name="calendar" size={14} color="#666" />
-                <Text style={styles.expiryLabel}>Expires:</Text>
-                <Text style={styles.expiryDate}>
-                  {new Date(ticket.expiresAt).toLocaleDateString()}
-                </Text>
-              </View>
-              {expiryStatus && (
-                <View
-                  style={[
-                    styles.expiryBadge,
-                    { backgroundColor: `${expiryStatus.color}20` },
-                  ]}
-                >
-                  <MaterialIcons
-                    name="warning"
-                    size={14}
-                    color={expiryStatus.color}
-                  />
-                  <Text
-                    style={[styles.expiryText, { color: expiryStatus.color }]}
-                  >
-                    {expiryStatus.text}
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
-        </View>
-
         {/* Service Details Card */}
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            {
+              borderWidth: 1.5,
+              borderColor: getStatusColor(ticket.status),
+              shadowColor: getStatusColor(ticket.status),
+            },
+          ]}
+        >
           <Text style={styles.sectionTitle}>Service Information</Text>
           <View style={styles.divider} />
 
@@ -651,26 +641,95 @@ export default function TicketDetailsScreen() {
           )}
         </View>
 
-        {/* Action Buttons */}
-        <View style={styles.actions}>
-          {canEdit && (
-            <TouchableOpacity
-              style={[styles.actionButton, styles.editButton]}
-              onPress={() => setShowEditModal(true)}
-            >
-              <FontAwesome name="edit" size={16} color="#fff" />
-              <Text style={styles.actionButtonText}>Edit Ticket</Text>
-            </TouchableOpacity>
+        {ticket.status === "Completed" &&
+          (user?.role === "Admin" ||
+            user?.role === "HR" ||
+            ((user?.role === "User" || user?.role === "End-User") &&
+              String(ticket.userId) === String(user.id))) && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Feedback & Rating</Text>
+              <View style={styles.divider} />
+              {ticketRating ? (
+                <View style={styles.infoRow}>
+                  <FontAwesome
+                    name="star"
+                    size={16}
+                    color="#f9b115"
+                    style={styles.icon}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.infoLabel}>
+                      Rating ({ticketRating.rating}/5)
+                    </Text>
+                    <Text style={styles.infoValue}>
+                      {ticketRating.feedback || "No feedback provided."}
+                    </Text>
+                  </View>
+                </View>
+              ) : (user?.role === "User" || user?.role === "End-User") &&
+                String(ticket.userId) === String(user.id) ? (
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.ratingButton]}
+                  onPress={() => setShowRatingModal(true)}
+                >
+                  <FontAwesome name="star" size={16} color="#fff" />
+                  <Text style={styles.actionButtonText}>Rate this Ticket</Text>
+                </TouchableOpacity>
+              ) : (
+                <Text style={styles.noNotes}>
+                  User has not rated this ticket yet.
+                </Text>
+              )}
+            </View>
           )}
 
-          {canExtend && (
-            <TouchableOpacity
-              style={[styles.actionButton, styles.extendButton]}
-              onPress={() => setShowExtendModal(true)}
-            >
-              <FontAwesome name="clock-o" size={16} color="#fff" />
-              <Text style={styles.actionButtonText}>Extend Time</Text>
-            </TouchableOpacity>
+        {/* Action Buttons */}
+        <View style={styles.actions}>
+          {(canEdit || canExtend) && (
+            <View style={styles.actionRow}>
+              {canEdit && (
+                <TouchableOpacity
+                  style={[
+                    styles.actionButton,
+                    styles.editButton,
+                    { flex: 1 },
+                    ticket.status === "Completed" && { opacity: 0.5 },
+                  ]}
+                  onPress={() => {
+                    if (ticket.status === "In Progress") {
+                      Toast.show({
+                        type: "info",
+                        text1: "Notice",
+                        text2:
+                          "You cannot edit a ticket while it is in progress.",
+                      });
+                    } else {
+                      setShowEditModal(true);
+                    }
+                  }}
+                  disabled={ticket.status === "Completed"}
+                >
+                  <FontAwesome name="edit" size={16} color="#fff" />
+                  <Text style={styles.actionButtonText}>Edit</Text>
+                </TouchableOpacity>
+              )}
+
+              {canExtend && (
+                <TouchableOpacity
+                  style={[
+                    styles.actionButton,
+                    styles.extendButton,
+                    { flex: 1 },
+                    ticket.status === "Completed" && { opacity: 0.5 },
+                  ]}
+                  onPress={() => setShowExtendModal(true)}
+                  disabled={ticket.status === "Completed"}
+                >
+                  <FontAwesome name="clock-o" size={16} color="#fff" />
+                  <Text style={styles.actionButtonText}>Extend</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           )}
 
           {canChangeStatus && ticket.status === "Pending" && (
@@ -931,19 +990,14 @@ export default function TicketDetailsScreen() {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Service</Text>
-            <View style={styles.pickerContainer}>
-              <Picker
-                selectedValue={editData.service}
-                onValueChange={(itemValue) =>
-                  setEditData({ ...editData, service: itemValue })
-                }
-                style={styles.picker}
-              >
-                {SERVICES.map((svc) => (
-                  <Picker.Item key={svc} label={svc} value={svc} />
-                ))}
-              </Picker>
+            <View style={{ marginBottom: 16, zIndex: 100, elevation: 10 }}>
+              <CustomDropdown
+                label="Service"
+                data={SERVICES.map((svc) => ({ label: svc, value: svc }))}
+                value={editData.service}
+                onSelect={(val) => setEditData({ ...editData, service: val })}
+                placeholder="Select Service"
+              />
             </View>
 
             <Text style={styles.inputLabel}>Description</Text>
@@ -1060,24 +1114,25 @@ export default function TicketDetailsScreen() {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Select Operator</Text>
-            <View style={styles.pickerContainer}>
-              <Picker
-                selectedValue={selectedOperatorId}
-                onValueChange={(value) => setSelectedOperatorId(value)}
-                style={styles.picker}
-              >
-                <Picker.Item label="Select an operator..." value="" />
-                {operators.map((operator) => (
-                  <Picker.Item
-                    key={operator.id}
-                    label={operator.username}
-                    value={operator.id}
-                  />
-                ))}
-              </Picker>
+            <View
+              style={{
+                marginBottom: 16,
+                marginTop: 4,
+                zIndex: 100,
+                elevation: 10,
+              }}
+            >
+              <CustomDropdown
+                label="Select Operator"
+                data={operators.map((op) => ({
+                  label: op.username,
+                  value: op.id,
+                }))}
+                value={selectedOperatorId}
+                onSelect={(val) => setSelectedOperatorId(val)}
+                placeholder="Select an Operator..."
+              />
             </View>
-
             {operators.length === 0 && (
               <Text style={styles.noOperatorsText}>
                 No operators available. Please contact an administrator.
@@ -1142,6 +1197,125 @@ export default function TicketDetailsScreen() {
           )}
         />
       </Modal>
+
+      {/* Rating Modal */}
+      <Modal
+        visible={showRatingModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowRatingModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Rate Service</Text>
+              <TouchableOpacity onPress={() => setShowRatingModal(false)}>
+                <FontAwesome name="times" size={24} color="#333" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.starRatingContainer}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <TouchableOpacity
+                  key={star}
+                  onPress={() => setRatingValue(star)}
+                  style={styles.starButton}
+                >
+                  <FontAwesome
+                    name={star <= ratingValue ? "star" : "star-o"}
+                    size={40}
+                    color={
+                      star <= ratingValue
+                        ? [
+                            "#EF4444",
+                            "#F97316",
+                            "#EAB308",
+                            "#84CC16",
+                            "#22C55E",
+                          ][ratingValue - 1]
+                        : "#e0e0e0"
+                    }
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.inputLabel}>Feedback (Optional)</Text>
+            <TextInput
+              style={styles.noteInput}
+              value={ratingFeedback}
+              onChangeText={setRatingFeedback}
+              placeholder="How was the service?"
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+            />
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.cancelButton]}
+                onPress={() => setShowRatingModal(false)}
+              >
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.submitButton]}
+                onPress={handleSubmitRating}
+                disabled={ratingLoading}
+              >
+                {ratingLoading ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.submitButtonText}>Submit Rating</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        visible={showDeleteModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDeleteModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { maxHeight: "auto" }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Delete Ticket</Text>
+              <TouchableOpacity onPress={() => setShowDeleteModal(false)}>
+                <FontAwesome name="times" size={24} color="#333" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={{ fontSize: 16, color: "#4B5563", marginBottom: 24 }}>
+              Are you sure you want to delete this ticket? This action cannot be
+              undone.
+            </Text>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.cancelButton]}
+                onPress={() => setShowDeleteModal(false)}
+              >
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: "#EF4444" }]}
+                onPress={confirmDelete}
+              >
+                {deleting ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.submitButtonText}>Delete</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1149,27 +1323,32 @@ export default function TicketDetailsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: "#F9FAFB",
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     padding: 16,
-    backgroundColor: "#fff",
+    paddingTop: 20,
+    backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
-    borderBottomColor: "#eee",
+    borderBottomColor: "#E5E7EB",
   },
   backButton: {
     padding: 8,
+    backgroundColor: "#F3F4F6",
+    borderRadius: 8,
   },
   deleteButton: {
     padding: 8,
+    backgroundColor: "#FEE2E2",
+    borderRadius: 8,
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: "bold",
-    color: Colors.light.text,
+    fontWeight: "700",
+    color: "#111827",
   },
   content: {
     padding: 16,
@@ -1180,37 +1359,38 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    backgroundColor: "#F9FAFB",
   },
   errorContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
+    backgroundColor: "#F9FAFB",
   },
   errorText: {
-    color: Colors.light.danger,
+    color: "#EF4444",
     fontSize: 16,
     marginBottom: 10,
     textAlign: "center",
   },
   retryButton: {
     padding: 10,
-    backgroundColor: Colors.light.primary,
+    backgroundColor: "#2563EB",
     borderRadius: 8,
   },
   retryButtonText: {
-    color: "#fff",
+    color: "#FFFFFF",
     fontWeight: "600",
   },
   card: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 20,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 4,
   },
   row: {
     flexDirection: "row",
@@ -1219,35 +1399,37 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12,
-    color: "#666",
+    color: "#6B7280",
     marginBottom: 8,
     fontWeight: "600",
+    textTransform: "uppercase",
   },
   badge: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 12,
+    borderWidth: 1,
     alignSelf: "flex-start",
   },
   badgeText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
   },
   expirySection: {
     marginTop: 16,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: "#f0f0f0",
+    borderTopColor: "#F3F4F6",
   },
   expiryLabel: {
     fontSize: 14,
-    color: "#666",
+    color: "#6B7280",
     marginLeft: 8,
   },
   expiryDate: {
     fontSize: 14,
     fontWeight: "600",
-    color: Colors.light.text,
+    color: "#111827",
     marginLeft: 8,
   },
   expiryBadge: {
@@ -1256,22 +1438,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 12,
-    marginTop: 8,
+    marginTop: 12,
     gap: 6,
   },
   expiryText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: Colors.light.text,
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#111827",
   },
   divider: {
     height: 1,
-    backgroundColor: "#f0f0f0",
-    marginVertical: 12,
+    backgroundColor: "#F3F4F6",
+    marginVertical: 16,
   },
   infoRow: {
     flexDirection: "row",
@@ -1279,172 +1461,193 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   icon: {
-    width: 32,
+    width: 36,
+    height: 36,
     textAlign: "center",
+    textAlignVertical: "center",
+    backgroundColor: "#EFF6FF",
+    borderRadius: 18,
+    marginRight: 12,
+    color: "#2563EB",
+    overflow: "hidden",
   },
   infoLabel: {
     fontSize: 12,
-    color: "#666",
+    color: "#6B7280",
     marginBottom: 4,
   },
   infoValue: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: Colors.light.text,
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#111827",
   },
   description: {
-    fontSize: 14,
-    lineHeight: 22,
-    color: "#444",
+    fontSize: 15,
+    lineHeight: 24,
+    color: "#4B5563",
   },
   image: {
     width: "100%",
     height: 200,
-    borderRadius: 8,
-    backgroundColor: "#f0f0f0",
+    borderRadius: 12,
+    backgroundColor: "#F3F4F6",
   },
   imageHint: {
     fontSize: 12,
-    color: "#999",
+    color: "#6B7280",
     textAlign: "center",
     marginTop: 8,
+    fontStyle: "italic",
   },
   addNoteButton: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.light.primary,
+    backgroundColor: "#2563EB",
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
     gap: 6,
   },
   addNoteText: {
-    color: "#fff",
-    fontSize: 12,
+    color: "#FFFFFF",
+    fontSize: 13,
     fontWeight: "600",
   },
   noteItem: {
-    backgroundColor: "#f8f9fa",
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 12,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.light.primary,
+    backgroundColor: "#F9FAFB",
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderLeftWidth: 4,
+    borderLeftColor: "#2563EB",
   },
   noteHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 12,
   },
   noteAuthor: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
   authorAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: Colors.light.primary,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#EFF6FF",
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
   },
   authorInitial: {
-    color: "#fff",
-    fontSize: 12,
+    color: "#2563EB",
+    fontSize: 14,
     fontWeight: "bold",
   },
   authorName: {
     fontSize: 14,
     fontWeight: "600",
-    color: Colors.light.text,
+    color: "#111827",
   },
   noteTime: {
-    fontSize: 11,
-    color: "#999",
+    fontSize: 12,
+    color: "#6B7280",
   },
   noteContent: {
-    fontSize: 13,
-    color: "#444",
-    lineHeight: 20,
+    fontSize: 14,
+    color: "#4B5563",
+    lineHeight: 22,
   },
   noNotes: {
     textAlign: "center",
-    color: "#999",
-    fontSize: 14,
-    paddingVertical: 20,
+    color: "#6B7280",
+    fontSize: 15,
+    paddingVertical: 24,
+    fontStyle: "italic",
   },
   actions: {
     gap: 12,
     marginTop: 8,
   },
+  actionRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
   actionButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    height: 50,
+    height: 54,
     borderRadius: 12,
-    gap: 8,
+    gap: 10,
   },
   editButton: {
-    backgroundColor: Colors.light.info,
+    backgroundColor: "#10B981",
   },
   extendButton: {
-    backgroundColor: "#f9b115",
+    backgroundColor: "#6366F1",
   },
   progressButton: {
-    backgroundColor: Colors.light.info,
+    backgroundColor: "#3B82F6",
   },
   rejectButton: {
-    backgroundColor: Colors.light.danger,
+    backgroundColor: "#EF4444",
   },
   completeButton: {
-    backgroundColor: Colors.light.success,
+    backgroundColor: "#10B981",
   },
   reopenButton: {
-    backgroundColor: "#6c757d",
+    backgroundColor: "#6B7280",
   },
   assignButton: {
-    backgroundColor: "#6f42c1", // Purple color for assign action
+    backgroundColor: "#8B5CF6", // Purple color for assign action
+  },
+  ratingButton: {
+    backgroundColor: "#F59E0B", // Warning color for star rating
   },
   actionButtonText: {
-    color: "#fff",
+    color: "#FFFFFF",
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(0,0,0,0.4)",
     justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
-    maxHeight: "80%",
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    maxHeight: "85%",
   },
   modalHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 24,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: Colors.light.text,
+    fontSize: 22,
+    fontWeight: "700",
+    color: "#111827",
   },
   noteInput: {
     borderWidth: 1,
-    borderColor: "#e0e0e0",
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 14,
-    color: Colors.light.text,
-    minHeight: 100,
-    marginBottom: 20,
+    borderColor: "#E5E7EB",
+    borderRadius: 12,
+    padding: 16,
+    fontSize: 15,
+    color: "#111827",
+    minHeight: 120,
+    marginBottom: 24,
+    backgroundColor: "#F9FAFB",
   },
   modalActions: {
     flexDirection: "row",
@@ -1452,31 +1655,41 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     flex: 1,
-    height: 50,
+    height: 54,
     borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
   },
   cancelButton: {
-    backgroundColor: "#e0e0e0",
+    backgroundColor: "#F3F4F6",
   },
   submitButton: {
-    backgroundColor: Colors.light.primary,
+    backgroundColor: "#2563EB",
   },
   cancelButtonText: {
-    color: "#333",
+    color: "#4B5563",
     fontSize: 16,
     fontWeight: "600",
   },
   submitButtonText: {
-    color: "#fff",
+    color: "#FFFFFF",
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
+  },
+  starRatingContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 12,
+    marginVertical: 24,
+  },
+  starButton: {
+    padding: 4,
   },
   inputLabel: {
     fontSize: 14,
     fontWeight: "600",
-    color: Colors.light.text,
+    color: "#4B5563",
     marginBottom: 8,
   },
   input: {

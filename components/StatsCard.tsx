@@ -1,8 +1,18 @@
-import React from "react";
-import { View, Text, StyleSheet, LayoutChangeEvent } from "react-native";
-import { Colors } from "@/constants/Colors";
+import React, { useEffect } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  LayoutChangeEvent,
+  Dimensions,
+} from "react-native";
 import { LineChart, BarChart } from "react-native-chart-kit";
-import { Dimensions } from "react-native";
+import Animated, {
+  FadeInDown,
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+} from "react-native-reanimated";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -15,6 +25,7 @@ interface StatsCardProps {
   chartType: "line" | "bar";
   data: number[];
   labels?: string[];
+  index?: number;
 }
 
 export function StatsCard({
@@ -26,107 +37,164 @@ export function StatsCard({
   chartType,
   data,
   labels = [],
+  index = 0,
 }: StatsCardProps) {
   const [width, setWidth] = React.useState(0);
+
+  const scale = useSharedValue(0.95);
+
+  useEffect(() => {
+    scale.value = withSpring(1, { damping: 12 });
+  }, []);
+
+  const animatedStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ scale: scale.value }],
+    };
+  });
 
   const onLayout = (event: LayoutChangeEvent) => {
     setWidth(event.nativeEvent.layout.width);
   };
 
   const chartConfig = {
-    backgroundGradientFrom: color,
-    backgroundGradientTo: color,
-    color: (opacity = 1) => `rgba(255, 255, 255, ${opacity})`,
-    strokeWidth: 2,
+    backgroundColor: "transparent",
+    backgroundGradientFrom: "#FFFFFF",
+    backgroundGradientTo: "#FFFFFF",
+    backgroundGradientFromOpacity: 0,
+    backgroundGradientToOpacity: 0,
+    color: (opacity = 1) => color,
+    strokeWidth: 3,
     barPercentage: 0.5,
     decimalPlaces: 0,
-    propsForDots: { r: "0" }, // Hide dots
-    propsForBackgroundLines: { strokeWidth: 0 }, // Hide grid lines
-    // Add missing properties required by ChartConfig type if necessary, usually these are enough
+    propsForDots: { r: "0" },
+    propsForBackgroundLines: { strokeWidth: 0 },
   };
 
   const ChartComponent = (chartType === "line" ? LineChart : BarChart) as any;
 
   return (
-    <View style={[styles.card, { backgroundColor: color }]} onLayout={onLayout}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.value}>
-            {value}{" "}
-            <Text style={styles.percentage}>
-              ({percentage} {isIncrease ? "↑" : "↓"})
-            </Text>
-          </Text>
-          <Text style={styles.title}>{title}</Text>
+    <Animated.View
+      entering={FadeInDown.delay(index * 150)
+        .duration(600)
+        .springify()}
+      style={[styles.cardContainer, animatedStyle]}
+      onLayout={onLayout}
+    >
+      <View style={styles.card}>
+        <View style={styles.header}>
+          <View>
+            <View style={styles.valueRow}>
+              <Text style={styles.value}>{value}</Text>
+              {percentage !== undefined && (
+                <View
+                  style={[
+                    styles.percentageBadge,
+                    isIncrease ? styles.badgeSuccess : styles.badgeDanger,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.percentageText,
+                      isIncrease ? styles.textSuccess : styles.textDanger,
+                    ]}
+                  >
+                    {isIncrease ? "↑" : "↓"} {percentage}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.title}>{title}</Text>
+          </View>
         </View>
 
-        {/* Placeholder for menu icon if needed */}
-        {/* <IconSymbol name="ellipsis" color="#fff" size={20} /> */}
+        {width > 0 && (
+          <View style={styles.chartContainer}>
+            <ChartComponent
+              data={{
+                labels: labels.length > 0 ? labels : data.map(() => ""),
+                datasets: [{ data: data }],
+              }}
+              width={width}
+              height={70}
+              yAxisLabel=""
+              yAxisSuffix=""
+              chartConfig={chartConfig}
+              bezier={chartType === "line"}
+              style={styles.chart}
+              withInnerLines={false}
+              withOuterLines={false}
+              withVerticalLabels={false}
+              withHorizontalLabels={false}
+              withDots={false}
+              withShadow={false}
+            />
+          </View>
+        )}
       </View>
-
-      {width > 0 && (
-        <View style={styles.chartContainer}>
-          <ChartComponent
-            data={{
-              labels: labels.length > 0 ? labels : data.map(() => ""),
-              datasets: [{ data: data }],
-            }}
-            width={width} // Use container width
-            height={70}
-            yAxisLabel=""
-            yAxisSuffix=""
-            chartConfig={chartConfig}
-            bezier={chartType === "line"}
-            style={styles.chart}
-            withInnerLines={false}
-            withOuterLines={false}
-            withVerticalLabels={false}
-            withHorizontalLabels={false}
-            withDots={false}
-            withShadow={false}
-          />
-        </View>
-      )}
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: 8,
-    padding: 16,
+  cardContainer: {
     marginBottom: 16,
+  },
+  card: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    padding: 20,
     overflow: "hidden",
-    elevation: 4,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 10,
+    marginBottom: 8,
     zIndex: 1,
   },
+  valueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
   value: {
-    color: "#fff",
-    fontSize: 24,
+    color: "#111827",
+    fontSize: 28,
+    fontWeight: "700",
+  },
+  percentageBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginLeft: 10,
+  },
+  badgeSuccess: {
+    backgroundColor: "#D1FAE5",
+  },
+  badgeDanger: {
+    backgroundColor: "#FEE2E2",
+  },
+  percentageText: {
+    fontSize: 12,
     fontWeight: "bold",
   },
-  percentage: {
-    fontSize: 14,
-    fontWeight: "normal",
+  textSuccess: {
+    color: "#059669",
+  },
+  textDanger: {
+    color: "#DC2626",
   },
   title: {
-    color: "rgba(255, 255, 255, 0.8)",
+    color: "#6B7280",
     fontSize: 14,
-    marginTop: 4,
+    marginTop: 6,
+    fontWeight: "500",
   },
   chartContainer: {
-    marginTop: 8,
-    marginHorizontal: -16, // Extend to edges
-    marginBottom: -16,
+    marginTop: 4,
+    marginHorizontal: -20,
+    marginBottom: -20,
   },
   chart: {
     paddingRight: 0,
