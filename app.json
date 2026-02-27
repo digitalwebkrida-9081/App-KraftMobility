@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "App-KraftMobility",
-    "slug": "App-KraftMobility",
+    "slug": "kraft-mobility",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -19,7 +19,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.skhushalhsorganization.kraftmobility"
     },
     "web": {
       "output": "static",
@@ -43,6 +44,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ec2e1ab7-60b5-4cf9-acc1-19e659458d04"
+      }
+    },
+    "owner": "skhushalhs-organization"
   }
 }
