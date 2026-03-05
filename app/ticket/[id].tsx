@@ -452,7 +452,7 @@ export default function TicketDetailsScreen() {
             {
               borderWidth: 1.5,
               borderColor: getStatusColor(ticket.status),
-              shadowColor: getStatusColor(ticket.status),
+              boxShadow: `0px 3px 10px ${getStatusColor(ticket.status)}26`,
             },
           ]}
         >
@@ -552,6 +552,36 @@ export default function TicketDetailsScreen() {
               </View>
             </View>
           )}
+
+          <View style={styles.infoRow}>
+            <FontAwesome
+              name="map-marker"
+              size={16}
+              color={Colors.light.primary}
+              style={styles.icon}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.infoLabel}>Location (City / Area)</Text>
+              <Text style={styles.infoValue}>
+                {ticket.userDetails?.location || "N/A"}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.infoRow}>
+            <FontAwesome
+              name="home"
+              size={16}
+              color={Colors.light.primary}
+              style={styles.icon}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.infoLabel}>Property Address</Text>
+              <Text style={styles.infoValue}>
+                {ticket.userDetails?.propertyAddress || "N/A"}
+              </Text>
+            </View>
+          </View>
 
           {ticket.assignedToName && (
             <View style={styles.infoRow}>
@@ -1387,9 +1417,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
     padding: 20,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
+    boxShadow: "0px 3px 10px rgba(0, 0, 0, 0.15)",
     elevation: 4,
   },
   row: {

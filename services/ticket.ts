@@ -27,6 +27,8 @@ export interface Ticket {
   userDetails?: {
     lastLogin?: string;
     phoneNumber?: string;
+    location?: string;
+    propertyAddress?: string;
   };
 }
 

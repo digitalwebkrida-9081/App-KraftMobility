@@ -74,6 +74,8 @@ export default function ReviewsScreen() {
         customerName: userObj?.username || ticket?.userEmail || "Unknown",
         customerCity:
           userObj?.location || userObj?.propertyAddress || "Unknown",
+        customerLocation: userObj?.location || "N/A",
+        customerPropertyAddress: userObj?.propertyAddress || "N/A",
         operatorName: ticket?.assignedToName || "Unassigned",
         createdAt: rating.createdAt,
       };
@@ -323,9 +325,17 @@ export default function ReviewsScreen() {
                     </Text>
                   </View>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>City/Location</Text>
+                    <Text style={styles.detailLabel}>
+                      Location (City / Area)
+                    </Text>
                     <Text style={styles.detailValue}>
-                      {selectedReview.customerCity}
+                      {selectedReview.customerLocation}
+                    </Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>Property Address</Text>
+                    <Text style={styles.detailValue}>
+                      {selectedReview.customerPropertyAddress}
                     </Text>
                   </View>
                   <View style={styles.detailRow}>
@@ -518,10 +528,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 1,
     borderColor: "rgba(229, 231, 235, 0.5)",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+    boxShadow: "0px 2px 8px rgba(0, 0, 0, 0.05)",
     elevation: 2,
   },
   cardHeader: {
@@ -756,10 +763,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 20,
     gap: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
+    boxShadow: "0px 1px 2px rgba(0, 0, 0, 0.05)",
     elevation: 2,
   },
   filterTriggerText: {
